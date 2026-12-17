@@ -1,15 +1,22 @@
 #!/bin/bash
 
 SCRIPT_REPO="https://github.com/ARMmbed/mbedtls.git"
-SCRIPT_COMMIT="v3.4.0"
-SCRIPT_TAGFILTER="v3.*"
+SCRIPT_COMMIT="v4.3.0"
+SCRIPT_TAGFILTER="v4.*"
 
 ffbuild_enabled() {
     return 0
 }
 
+ffbuild_dockerdl() {
+    default_dl .
+    echo "git submodule update --init --recursive --depth=1"
+}
+
 ffbuild_dockerbuild() {
-    cd "$FFBUILD_DLDIR/$SELF"
+    if [[ $TARGET == win32 ]]; then
+        python3 scripts/config.py unset MBEDTLS_AESNI_C
+    fi
 
     mkdir build && cd build
 
@@ -18,5 +25,9 @@ ffbuild_dockerbuild() {
         -DUSE_STATIC_MBEDTLS_LIBRARY=ON -DUSE_SHARED_MBEDTLS_LIBRARY=OFF -DINSTALL_MBEDTLS_HEADERS=ON \
         ..
     make -j$(nproc)
-    make install
+    make install DESTDIR="$FFBUILD_DESTDIR"
+
+    if [[ $TARGET == win* ]]; then
+        echo "Libs.private: -lws2_32 -lbcrypt -lwinmm -lgdi32" >> "$FFBUILD_DESTPREFIX"/lib/pkgconfig/mbedcrypto.pc
+    fi
 }
