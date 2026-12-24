@@ -1,7 +1,7 @@
 #!/bin/bash
 
-SCRIPT_REPO="http://svn.xvid.org/trunk/xvidcore"
-SCRIPT_REV="2198"
+SCRIPT_REPO="https://svn.xvid.org/trunk/xvidcore"
+SCRIPT_REV="2204"
 
 ffbuild_enabled() {
     [[ $VARIANT == lgpl* ]] && return -1
@@ -9,12 +9,10 @@ ffbuild_enabled() {
 }
 
 ffbuild_dockerdl() {
-    to_df "RUN retry-tool sh -c \"rm -rf xvid && svn checkout --username 'anonymous' --password '' '${SCRIPT_REPO}@${SCRIPT_REV}' xvid\""
+    echo "retry-tool sh -c \"rm -rf xvid && svn --non-interactive checkout --username 'anonymous' --password '' '${SCRIPT_REPO}@${SCRIPT_REV}' xvid\" && cd xvid"
 }
 
 ffbuild_dockerbuild() {
-    cd "$FFBUILD_DLDIR"/xvid
-
     cd build/generic
 
     # The original code fails on a two-digit major...
@@ -40,12 +38,12 @@ ffbuild_dockerbuild() {
 
     ./configure "${myconf[@]}"
     make -j$(nproc)
-    make install
+    make install DESTDIR="$FFBUILD_DESTDIR"
 
     if [[ $TARGET == win* ]]; then
-        rm "$FFBUILD_PREFIX"/{bin/libxvidcore.dll,lib/libxvidcore.dll.a}
+        rm "$FFBUILD_DESTPREFIX"/{bin/libxvidcore.dll,lib/libxvidcore.dll.a}
     elif [[ $TARGET == linux* ]]; then
-        rm "$FFBUILD_PREFIX"/lib/libxvidcore.so*
+        rm "$FFBUILD_DESTPREFIX"/lib/libxvidcore.so*
     fi
 }
 

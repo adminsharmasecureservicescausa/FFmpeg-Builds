@@ -1,29 +1,20 @@
 #!/bin/bash
 
-SCRIPT_REPO="https://svn.code.sf.net/p/zapping/svn/trunk/vbi"
-SCRIPT_REV="4270"
+SCRIPT_REPO="https://github.com/zapping-vbi/zvbi"
+SCRIPT_COMMIT="a6d4b371440e1e43952b8cb2fab0050f1249e23a"
+
+ffbuild_depends() {
+    echo base
+    echo libiconv
+}
 
 ffbuild_enabled() {
+    [[ $VARIANT == nonfree* ]] || return -1
     return 0
 }
 
-ffbuild_dockerstage() {
-    to_df "RUN --mount=src=${SELF},dst=/stage.sh --mount=src=/,dst=\$FFBUILD_DLDIR,from=${DL_IMAGE},rw --mount=src=patches/zvbi,dst=/patches run_stage /stage.sh"
-}
-
-ffbuild_dockerdl() {
-    to_df "RUN retry-tool sh -c \"rm -rf $SELF && svn checkout '${SCRIPT_REPO}@${SCRIPT_REV}' $SELF\""
-}
-
 ffbuild_dockerbuild() {
-    cd "$FFBUILD_DLDIR/$SELF"
-
-    for patch in /patches/*.patch; do
-        echo "Applying $patch"
-        patch -p1 < "$patch"
-    done
-
-    autoreconf -i
+    ./autogen.sh
 
     local myconf=(
         --prefix="$FFBUILD_PREFIX"
@@ -49,10 +40,8 @@ ffbuild_dockerbuild() {
 
     ./configure "${myconf[@]}"
     make -C src -j$(nproc)
-    make -C src install
-    make SUBDIRS=. install
-
-    sed -i "s/\/[^ ]*libiconv.a/-liconv/" "$FFBUILD_PREFIX"/lib/pkgconfig/zvbi-0.2.pc
+    make -C src install DESTDIR="$FFBUILD_DESTDIR"
+    make SUBDIRS=. install DESTDIR="$FFBUILD_DESTDIR"
 }
 
 ffbuild_configure() {

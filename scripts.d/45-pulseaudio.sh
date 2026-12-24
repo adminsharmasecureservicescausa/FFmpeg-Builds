@@ -1,7 +1,15 @@
 #!/bin/bash
 
 SCRIPT_REPO="https://gitlab.freedesktop.org/pulseaudio/pulseaudio.git"
-SCRIPT_COMMIT="e96d278bfc514f290b60c9e924fabc1c772e1689"
+SCRIPT_COMMIT="5ec2aec56abe49d114238f45d20ef1cebcf9b75c"
+
+ffbuild_depends() {
+    echo base
+    echo libiconv
+    echo libsamplerate
+    echo soxr
+    echo openssl
+}
 
 ffbuild_enabled() {
     [[ $TARGET == linux* ]] || return 1
@@ -9,12 +17,10 @@ ffbuild_enabled() {
 }
 
 ffbuild_dockerdl() {
-    to_df "RUN git clone --filter=blob:none \"$SCRIPT_REPO\" \"$SELF\" && git -C \"$SELF\" checkout \"$SCRIPT_COMMIT\""
+    echo "git clone --filter=blob:none \"$SCRIPT_REPO\" . && git checkout \"$SCRIPT_COMMIT\""
 }
 
 ffbuild_dockerbuild() {
-    cd "$FFBUILD_DLDIR/$SELF"
-
     # Kill build of utils and their sndfile dep
     echo > src/utils/meson.build
     echo > src/pulsecore/sndfile-util.c
@@ -30,10 +36,10 @@ ffbuild_dockerbuild() {
         --default-library=static
         -Ddaemon=false
         -Dclient=true
-        -Ddoxygen=false
+        -Ddoxygen=disabled
         -Dgcov=false
         -Dman=false
-        -Dtests=false
+        -Dtests=disabled
         -Dipv6=true
         -Dopenssl=enabled
     )
@@ -47,14 +53,14 @@ ffbuild_dockerbuild() {
         return -1
     fi
 
-    meson "${myconf[@]}" ..
+    meson setup "${myconf[@]}" ..
     ninja -j"$(nproc)"
-    ninja install
+    DESTDIR="$FFBUILD_DESTDIR" ninja install
 
-    rm -r "$FFBUILD_PREFIX"/share
+    rm -r "$FFBUILD_DESTPREFIX"/share
 
-    echo "Libs.private: -ldl -lrt" >> "$FFBUILD_PREFIX"/lib/pkgconfig/libpulse.pc
-    echo "Libs.private: -ldl -lrt" >> "$FFBUILD_PREFIX"/lib/pkgconfig/libpulse-simple.pc
+    echo "Libs.private: -ldl -lrt -liconv" >> "$FFBUILD_DESTPREFIX"/lib/pkgconfig/libpulse.pc
+    echo "Libs.private: -ldl -lrt -liconv" >> "$FFBUILD_DESTPREFIX"/lib/pkgconfig/libpulse-simple.pc
 }
 
 ffbuild_configure() {
