@@ -40,8 +40,26 @@ jobs:
         with:
           buildkitd-config: .github/buildkit.toml
           driver: docker
+      - name: Select published images
+        id: images
+        env:
+          QUICKBUILD: ${{ matrix.quickbuild }}
+          TARGET: ${{ matrix.target }}
+        run: |
+          if [[ -z "$QUICKBUILD" ]]; then
+            exit 0
+          fi
+          fork_repo="${GITHUB_REPOSITORY,,}"
+          if docker pull "ghcr.io/${fork_repo}/base:latest" && docker pull "ghcr.io/${fork_repo}/base-${TARGET}:latest"; then
+            echo "repo=${fork_repo}" >> "$GITHUB_OUTPUT"
+          else
+            echo "Fork images ghcr.io/${fork_repo}/base:latest are unavailable; using upstream public images."
+            echo "repo=ffmpeg-builds/ffmpeg-builds" >> "$GITHUB_OUTPUT"
+          fi
       - name: Get download cache key
         id: dl_cache
+        env:
+          REPO_OVERRIDE: ${{ steps.images.outputs.repo }}
         run: |
           echo "dltagname=$(./util/get_dl_cache_tag.sh)" >> $GITHUB_OUTPUT
       - name: Cache
@@ -55,7 +73,10 @@ jobs:
         run: ./makeimage.sh ${{ matrix.target }} ${{ matrix.variant }}
         env:
           QUICKBUILD: ${{ matrix.quickbuild }}
+          REPO_OVERRIDE: ${{ steps.images.outputs.repo }}
       - name: Build ffmpeg
+        env:
+          REPO_OVERRIDE: ${{ steps.images.outputs.repo }}
         run: ./build.sh ${{ matrix.target }} ${{ matrix.variant }}
       - name: Replace spaces in string
         id: strs
